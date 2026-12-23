@@ -1,0 +1,501 @@
+networks:
+  media-net:
+    name: media-net
+    external: true   # create it before the first start: docker network create media-net (with Swarm, add -d overlay --attachable)
+  monitoring:
+    name: monitoring
+    external: true   # create it before the first start: docker network create monitoring (with Swarm, add -d overlay --attachable)
+
+volumes:
+  media_dir:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/media" }
+  jellyfin_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/jellyfin/config" }
+  jellyfin_cache:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/jellyfin/cache" }
+  jellyseerr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/jellyseerr/config" }
+  radarr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/radarr" }
+  sonarr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/sonarr" }
+  prowlarr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/prowlarr" }
+  qb_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/qbittorrent" }
+  bazarr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/bazarr" }
+  recyclarr_config:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/recyclarr" }
+  # Tdarr's and Cleanuparr's SQLite databases sit on NFS volumes of their own. SQLite commits can
+  # stall on NFS, so these four volumes can go on a separate share. For the setup and the
+  # options, including the cost of disabling sync on that share, see the project documentation.
+  # NAS_ADDR comes from stack.env. Top-level volumes do not read a service's env_file, so every
+  # docker compose command must pass --env-file stack.env. Without it compose warns that NAS_ADDR
+  # is unset and the mount fails. The CI config check runs without the variable, so no ":?" here.
+  tdarr_server:
+    driver: local
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/tdarr/server' }
+  tdarr_configs:
+    driver: local
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/tdarr/configs' }
+  tdarr_logs:
+    driver: local
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/tdarr/logs' }
+  tdarr_cache:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/tdarr/cache" }
+  cleanuparr_config:
+    driver: local
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/cleanuparr/config' }
+
+# Recyclarr reads its web UI password from this file, which sits on the host outside the
+# repository. Create it before the first start. For the Recyclarr setup, see the project
+# documentation.
+secrets:
+  recyclarr_password:
+    file: "${APPDATA_DIR:-/mnt/docker}/recyclarr/recyclarr_password.txt"
+
+configs:
+  # Jellyfin reads this once at start. Optimistic makes it retry a write that fails with
+  # "database is locked". The file is the documented default with LockingBehavior changed from
+  # NoLock. For Jellyfin database locking, see the project documentation.
+  jellyfin_database_xml:
+    content: |
+      <?xml version="1.0" encoding="utf-8"?>
+      <DatabaseConfigurationOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+        <DatabaseType>Jellyfin-SQLite</DatabaseType>
+        <LockingBehavior>Optimistic</LockingBehavior>
+      </DatabaseConfigurationOptions>
+
+services:
+  # ----------------------------------------------------------
+  # VPN gateway for qBittorrent (ProtonVPN and OpenVPN by default)
+  # ----------------------------------------------------------
+  gluetun:
+    # Stays on latest on purpose. That tag is the development edge, and the maintainer prefers users on it.
+    # Pin v3 instead if you want the stable line.
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    cap_add: [ NET_ADMIN ]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    env_file:
+      - stack.env
+    environment:
+      # --- Defaults are ProtonVPN over OpenVPN. Override both in stack.env. ---
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-protonvpn}
+      - VPN_TYPE=${VPN_TYPE:-openvpn}
+    volumes:
+      - /lib/modules:/lib/modules:ro
+      - qb_config:/gluetun
+    # Publish ONLY the WebUI; all other qBittorrent traffic egresses via VPN
+    ports:
+      - "8080:8080/tcp"                     # qBittorrent WebUI through gluetun
+    networks: [ media-net ]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/gluetun-entrypoint", "healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # qBittorrent (all traffic bound to gluetun)
+  # ----------------------------------------------------------
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    # Bind to gluetun's network namespace so traffic is forced through the VPN
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    env_file:
+      - stack.env
+    environment:
+      UMASK: "002"     # LSIO images read UMASK
+      WEBUI_PORT: "8080"
+    volumes:
+      - qb_config:/config
+      - media_dir:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Prowlarr
+  # ----------------------------------------------------------
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    env_file:
+      - stack.env
+    volumes:
+      - prowlarr_config:/config
+    networks: [ media-net ]
+    ports:
+      - "9696:9696"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9696/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # FlareSolverr (Cloudflare challenge solver for Prowlarr)
+  # Prowlarr reaches it at http://flaresolverr:8191 and both must share the same
+  # egress IP, so if Prowlarr ever moves behind gluetun this service must move too.
+  # ----------------------------------------------------------
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    # No env_file on purpose. FlareSolverr runs a browser against untrusted sites,
+    # so it does not receive stack.env. TZ sets the timezone for its logs and its browser.
+    environment:
+      - LOG_LEVEL=info
+      - LOG_HTML=false
+      - CAPTCHA_SOLVER=none
+      - TZ=Etc/UTC
+    networks: [ media-net ]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8191/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Radarr
+  # ----------------------------------------------------------
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    env_file:
+      - stack.env
+    volumes:
+      - radarr_config:/config
+      - media_dir:/data
+    networks: [ media-net ]
+    ports:
+      - "7878:7878"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:7878/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Sonarr
+  # ----------------------------------------------------------
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    env_file:
+      - stack.env
+    volumes:
+      - sonarr_config:/config
+      - media_dir:/data
+    networks: [ media-net ]
+    ports:
+      - "8989:8989"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8989/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Bazarr (subtitles for Sonarr and Radarr)
+  # Mounts media at /data like Sonarr and Radarr, so the paths they report match. Sonarr and
+  # Radarr are reached by name on media-net. Their API keys live in Bazarr's own settings.
+  # ----------------------------------------------------------
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:1.6.3
+    container_name: bazarr
+    env_file:
+      - stack.env
+    volumes:
+      - bazarr_config:/config
+      - media_dir:/data
+    networks: [ media-net ]
+    ports:
+      - "6767:6767"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:6767/api/system/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Recyclarr (syncs TRaSH Guides profiles and custom formats into Sonarr and Radarr)
+  # Runs as a server that syncs once a day. The config file is recyclarr.yml in the recyclarr
+  # directory under APPDATA_DIR, started from recyclarr/recyclarr.yml.example. The image
+  # ignores PUID and PGID and runs as the user: line. Its health check is built in.
+  # RECYCLARR_API_KEY (at least 32 characters), SONARR_API_KEY and RADARR_API_KEY come from
+  # stack.env.
+  # The web UI and API answer on port 7982 over plain HTTP, so put a reverse proxy with TLS
+  # in front of the node port. Sign-in is one local user. The username is set here and the
+  # password comes from the recyclarr_password secret, a file on the host. The management
+  # port 7983 is not published. The built-in health check reaches it inside the container,
+  # and nothing outside scrapes it.
+  # ----------------------------------------------------------
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:9.2.0
+    container_name: recyclarr
+    user: "1000:1000"
+    env_file:
+      - stack.env
+    environment:
+      - RECYCLARR_AUTH_USERNAME=${RECYCLARR_AUTH_USERNAME:-notadmin}
+      - RECYCLARR_AUTH_PASSWORD_FILE=/run/secrets/recyclarr_password
+    secrets:
+      - recyclarr_password
+    volumes:
+      - recyclarr_config:/config
+    networks: [ media-net ]
+    ports:
+      - "7982:7982"
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Jellyseerr
+  # ----------------------------------------------------------
+  jellyseerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    init: true
+    container_name: jellyseerr
+    env_file:
+      - stack.env
+    environment:
+      - LOG_LEVEL=info
+    volumes:
+      - jellyseerr_config:/app/config
+    networks: [ media-net ]
+    ports:
+      - "5055:5055"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5055/api/v1/settings/public"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Jellyfin
+  # No GPU device is mapped, so transcoding runs on the CPU. Add a devices: entry
+  # to enable hardware acceleration.
+  # ----------------------------------------------------------
+  jellyfin:
+    # 12.x is a one-way upgrade from 10.11, and this tag is that upgrade for an existing install.
+    # For the Jellyfin 12 upgrade, see the project documentation before you start it.
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    env_file:
+      - stack.env
+    # No user: line. Jellyfin runs as root, the image default, because 1000:1000 cannot write
+    # a config directory that another uid owns, and SQLite then reports a read-only database.
+    volumes:
+      - jellyfin_config:/config
+      - jellyfin_cache:/cache
+      - media_dir:/media
+    # Compose copies this file into /config/config/database.xml, on the config volume, each time
+    # it creates the container. Needs Docker Compose 2.23.1 or later for inline content.
+    configs:
+      - source: jellyfin_database_xml
+        target: /config/config/database.xml
+    networks: [ media-net ]
+    ports:
+      - "8096:8096"
+      - "7359:7359/udp"
+      - "8920:8920"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8096/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ----------------------------------------------------------
+  # Tdarr (server and internal node in one container)
+  # CPU only, no GPU device. LAN only, so no NPM host. The UI answers on 8265 and the server
+  # port on 8266. Media mounts at /data like Sonarr and Radarr. Files transcode in /temp, the
+  # cache directory, and then replace the original. For the test-first workflow, see the
+  # project documentation before you point a library at real media. Authentication stays on,
+  # which is the Tdarr 3 default. The image has its own health check.
+  # ----------------------------------------------------------
+  tdarr:
+    image: ghcr.io/haveagitgat/tdarr:3.14.00
+    container_name: tdarr
+    env_file:
+      - stack.env
+    environment:
+      - serverIP=0.0.0.0
+      - serverPort=8266
+      - webUIPort=8265
+      - internalNode=true
+      - inContainer=true
+      - nodeName=tdarr-internal
+      - auth=true
+      - openBrowser=false
+    volumes:
+      - tdarr_server:/app/server
+      - tdarr_configs:/app/configs
+      - tdarr_logs:/app/logs
+      - tdarr_cache:/temp
+      - media_dir:/data
+    networks: [ media-net ]
+    ports:
+      - "8265:8265"
+      - "8266:8266"
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Cleanuparr (removes stalled, slow and failed downloads from Sonarr, Radarr and qBittorrent)
+  # It is configured in its own web UI on port 11011. The download client (qBittorrent at
+  # http://gluetun:8080, the address Sonarr and Radarr use) and the Sonarr and Radarr API keys
+  # are entered there, so the service gets no env_file and never sees the VPN credentials.
+  # TZ comes from stack.env through compose interpolation, which is why every compose command
+  # passes --env-file stack.env. /config holds a SQLite database and sits on the NFS export
+  # set by APPDB_EXPORT. No downloads folder is mounted. The image starts as root and drops
+  # to PUID and PGID, so there is no user: line. The image has curl for the health check.
+  # ----------------------------------------------------------
+  cleanuparr:
+    image: ghcr.io/cleanuparr/cleanuparr:2.11.5
+    container_name: cleanuparr
+    environment:
+      - PORT=11011
+      - PUID=1000
+      - PGID=1000
+      - UMASK=022
+      - TZ=${TZ:-Etc/UTC}
+    volumes:
+      - cleanuparr_config:/config
+    networks: [ media-net ]
+    ports:
+      - "11011:11011"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11011/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ----------------------------------------------------------
+  # Exportarr for Sonarr, Radarr and Prowlarr
+  # Prometheus exporters. The stack runs no Prometheus, so point your own scraper at them.
+  # Each one reads its app's API key from config.xml on the app's own config volume, mounted
+  # read-only, so no *arr API key is copied into this file or stack.env. No ports are
+  # published. Each exporter answers on the monitoring network at its alias on port 9707.
+  # The image has no shell or curl, so there is no healthcheck.
+  # ----------------------------------------------------------
+  exportarr-sonarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-sonarr
+    command: ["sonarr"]
+    environment:
+      - PORT=9707
+      - URL=http://sonarr:8989
+      - CONFIG=/config/config.xml
+      - LOG_LEVEL=info
+    volumes:
+      - sonarr_config:/config:ro
+    networks:
+      media-net: {}
+      monitoring:
+        aliases: [ exportarr-sonarr ]
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Exportarr for Radarr
+  # ----------------------------------------------------------
+  exportarr-radarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-radarr
+    command: ["radarr"]
+    environment:
+      - PORT=9707
+      - URL=http://radarr:7878
+      - CONFIG=/config/config.xml
+      - LOG_LEVEL=info
+    volumes:
+      - radarr_config:/config:ro
+    networks:
+      media-net: {}
+      monitoring:
+        aliases: [ exportarr-radarr ]
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # Exportarr for Prowlarr
+  # ----------------------------------------------------------
+  exportarr-prowlarr:
+    image: ghcr.io/onedr0p/exportarr:v2.3.0
+    container_name: exportarr-prowlarr
+    command: ["prowlarr"]
+    environment:
+      - PORT=9707
+      - URL=http://prowlarr:9696
+      - CONFIG=/config/config.xml
+      - LOG_LEVEL=info
+    volumes:
+      - prowlarr_config:/config:ro
+    networks:
+      media-net: {}
+      monitoring:
+        aliases: [ exportarr-prowlarr ]
+    restart: unless-stopped
+
+  # ----------------------------------------------------------
+  # qBittorrent exporter
+  # qBittorrent shares gluetun's network, so the exporter reaches its WebUI through gluetun
+  # on media-net. It authenticates with QBITTORRENT_API_KEY from stack.env, so it does no
+  # username and password login. No ports are published. Scrape it on the monitoring
+  # network at qbittorrent-exporter:8090.
+  # ----------------------------------------------------------
+  qbittorrent-exporter:
+    image: ghcr.io/martabal/qbittorrent-exporter:v2.0.4
+    container_name: qbittorrent-exporter
+    env_file:
+      - stack.env
+    environment:
+      - QBITTORRENT_BASE_URL=http://gluetun:8080
+      - EXPORTER_PORT=8090
+    networks:
+      media-net: {}
+      monitoring:
+        aliases: [ qbittorrent-exporter ]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8090/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s

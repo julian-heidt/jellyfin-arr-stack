@@ -1,0 +1,23 @@
+# Replaces the four NFS volumes in media-stack-gluetun.yml with plain bind mounts.
+# Use it when you have no NAS, or when the databases can live on local disk.
+#
+# Compose merges driver_opts key by key, so each volume below sets type, o and
+# device. A volume that set only device would keep type: nfs and the NFS options.
+#
+# The directories sit under APPDATA_DIR, next to the other application data.
+# Create them before the first start:
+#   mkdir -p "${APPDATA_DIR:-/mnt/docker}"/tdarr/{server,configs,logs} "${APPDATA_DIR:-/mnt/docker}"/cleanuparr/config
+#
+# Usage:
+#   docker compose --env-file stack.env \
+#     -f media-stack-gluetun.yml -f media-stack-no-nfs.override.yml up -d
+
+volumes:
+  tdarr_server:
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/tdarr/server" }
+  tdarr_configs:
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/tdarr/configs" }
+  tdarr_logs:
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/tdarr/logs" }
+  cleanuparr_config:
+    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/cleanuparr/config" }

@@ -1,0 +1,18 @@
+# Real configuration and secrets. Never commit these.
+stack.env
+.env
+*.env
+!stack.env.example
+recyclarr_password.txt
+recyclarr/recyclarr.yml
+*.pem
+*.key
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Marker file of the export step. It is not part of the project.
+.export-output

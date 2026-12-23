@@ -1,0 +1,63 @@
+services:
+  npm:
+    image: jc21/nginx-proxy-manager:2.17.1
+    # Host mode, so the ingress mesh does not claim 80 and 443 on every node. Another proxy can then use those ports on other nodes.
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: host
+      - target: 81   # Admin UI
+        published: 81
+        protocol: tcp
+        mode: host
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: host
+    volumes:
+      - "${APPDATA_DIR:-/mnt/docker}/nginxproxymanager/data:/data"
+      - "${APPDATA_DIR:-/mnt/docker}/nginxproxymanager/letsencrypt:/etc/letsencrypt"
+    healthcheck:
+      # The image ships this script. It asks the admin API on port 81 for its status with curl and jq.
+      test: ["CMD", "/usr/bin/check-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+      # Probe every 5s during the start period, so a restart ends when NPM first answers instead of after the first 30s interval.
+      start_interval: 5s
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          # Host-mode ports bind on one node only. Set NPM_NODE to the hostname of the node that your router forwards ports 80 and 443 to. docker stack deploy does not read stack.env, so export it in your shell.
+          - node.hostname == ${NPM_NODE:-docker-manager-00}
+      restart_policy:
+        condition: any
+        delay: 10s
+        window: 2m
+      update_config:
+        # stop-first: SQLite lives in the /data bind mount and certificates in /etc/letsencrypt, and two tasks on the same directories can corrupt them.
+        order: stop-first
+        parallelism: 1
+        delay: 10s
+        # A task that never turns healthy fails the update regardless of monitor. monitor is how long after the new task turns healthy a crash still triggers a rollback.
+        failure_action: rollback
+        monitor: 1m
+      rollback_config:
+        order: stop-first
+        parallelism: 1
+        delay: 10s
+        failure_action: pause
+        monitor: 1m
+    networks:
+      - media-net
+      - proxy-net   # shared overlay network for the web apps NPM proxies
+
+networks:
+  media-net:
+    external: true
+  proxy-net:
+    external: true

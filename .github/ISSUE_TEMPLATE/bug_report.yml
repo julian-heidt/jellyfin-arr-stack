@@ -1,0 +1,63 @@
+name: Bug report
+description: A compose file, a command or a documentation step does not work as written.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, passwords, public IP addresses and domain names from everything you paste.
+        Report security problems privately. See SECURITY.md.
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Setup
+      options:
+        - Plain Compose with the NFS volumes
+        - Plain Compose with media-stack-no-nfs.override.yml
+        - Nginx Proxy Manager as a Swarm service
+        - Nginx Proxy Manager with plain Compose
+        - Documentation only
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Say what you ran and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the commands in order, starting from a clean checkout.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of docker version --format '{{.Server.Version}}' and docker compose version --short, plus the host operating system.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or command output
+      description: For example the output of docker compose --env-file stack.env -f media-stack-gluetun.yml ps, or docker logs for the failing container.
+      render: shell
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets, public IP addresses and domain names from this report.
+          required: true
+        - label: I ran bash scripts/validate.sh and included its result if it failed.
+          required: false

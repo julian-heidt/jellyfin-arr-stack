@@ -1,0 +1,11 @@
+config:
+  default: true
+  # Long lines are fine in prose and tables.
+  MD013: false
+  # Several sections repeat a heading name, such as "Verify", under different parents.
+  MD024:
+    siblings_only: true
+globs:
+  - "**/*.md"
+ignores:
+  - node_modules/**

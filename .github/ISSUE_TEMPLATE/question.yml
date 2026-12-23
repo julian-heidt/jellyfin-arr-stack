@@ -1,0 +1,32 @@
+name: Question
+description: Ask how to set up or run part of the stack.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read the pages in docs/ first. Remove API keys, passwords, public IP addresses and domain names from everything you paste.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Say what you want to do and which step you are on.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried
+      description: List the commands you ran and the result.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of docker compose version --short, plus the host operating system.
+  - type: checkboxes
+    id: redacted
+    attributes:
+      label: Checks
+      options:
+        - label: I removed secrets, public IP addresses and domain names from this question.
+          required: true

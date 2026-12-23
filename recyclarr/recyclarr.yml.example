@@ -1,0 +1,73 @@
+# Template for Recyclarr 9. Copy it to recyclarr/recyclarr.yml under APPDATA_DIR on the host
+# (default /mnt/docker). The container reads that file as /config/recyclarr.yml. For the
+# Recyclarr setup, see the project documentation.
+#
+# Both API keys come from stack.env through !env_var, so this file holds no secret.
+# Recyclarr fails to load the file if SONARR_API_KEY or RADARR_API_KEY is missing or empty.
+# The profile and custom format IDs below are TRaSH Guides trash IDs. List what the
+# installed guide data offers with:
+#   docker exec recyclarr recyclarr list quality-profiles sonarr
+#   docker exec recyclarr recyclarr list custom-formats radarr
+# yaml-language-server: $schema=https://schemas.recyclarr.dev/latest/config-schema.json
+
+sonarr:
+  series:
+    base_url: http://sonarr:8989
+    api_key: !env_var SONARR_API_KEY
+
+    quality_profiles:
+      # TRaSH Guides "[Anime] Remux-1080p". Recyclarr pulls the qualities, the BD and web
+      # tier scores, and the penalties for raws, LQ groups and dub-only releases from the guide.
+      - trash_id: 20e0fc959f1f1704bed501f23bdae76f
+        reset_unmatched_scores:
+          enabled: true
+
+    custom_formats:
+      # "Anime Dual Audio" has a guide score of 0. A score of 10 prefers a dual audio release
+      # inside the same tier and never beats a better release group. TRaSH Guides describes
+      # 101 (one tier up) and 2000 (over every tier) for stronger preference.
+      - trash_ids:
+          - 418f50b10f1907201b6cfdf881f467b7 # Anime Dual Audio
+        assign_scores_to:
+          - trash_id: 20e0fc959f1f1704bed501f23bdae76f
+            score: 10
+
+      # The guide scores AV1 at -10000 in this profile, which makes Sonarr reject every AV1
+      # release. The score is 0 here, so Sonarr accepts AV1 releases. Set it back to -10000
+      # to follow the guide and reject them.
+      - trash_ids:
+          - 15a05bc7c1a36e2b57fd628f8977e2fc # AV1
+        assign_scores_to:
+          - trash_id: 20e0fc959f1f1704bed501f23bdae76f
+            score: 0
+
+    # No quality_definition here on purpose. Sonarr 4 keeps one size table for the whole
+    # instance, and TRaSH Guides tells single-instance setups to use the standard series
+    # sizes. Add "quality_definition: { type: anime }" only on a dedicated anime Sonarr.
+
+radarr:
+  movies:
+    base_url: http://radarr:7878
+    api_key: !env_var RADARR_API_KEY
+
+    quality_definition:
+      type: movie
+
+    quality_profiles:
+      # TRaSH Guides "HD Bluray + WEB" (Bluray-1080p, WEB 1080p, Bluray-720p). The guide sets
+      # the profile language to Original, which already rejects releases that lack the
+      # original audio. Do not add language custom formats on top of it, because TRaSH Guides
+      # says to use either the profile language or language custom formats, not both.
+      - trash_id: d1d67249d3890e49bc12e275d989a7e9
+        reset_unmatched_scores:
+          enabled: true
+
+    custom_formats:
+      # MULTi matches titles tagged "Multi", which are releases bundled with several dubs.
+      # Tdarr strips the extra audio tracks later, so a score of -10000 makes Radarr skip
+      # them and download a release with just the original audio.
+      - trash_ids:
+          - 4b900e171accbfb172729b63323ea8ca # MULTi
+        assign_scores_to:
+          - trash_id: d1d67249d3890e49bc12e275d989a7e9
+            score: -10000
