@@ -2,7 +2,6 @@
 stack.env
 .env
 *.env
-!stack.env.example
 recyclarr_password.txt
 recyclarr/recyclarr.yml
 *.pem
