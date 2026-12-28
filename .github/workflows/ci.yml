@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review starts a run when a draft is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -54,3 +56,20 @@ jobs:
         run: npx --yes markdownlint-cli2@0.25.0
       - name: shellcheck
         run: shellcheck scripts/validate.sh
+
+  # The two jobs below report the required checks `baseline / gate` and
+  # `ai-review / review`. Keep their ids.
+  baseline:
+    uses: julian-heidt/ci-standards/.github/workflows/baseline.yml@main
+
+  ai-review:
+    needs: [baseline, validate, gitleaks, lint]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    uses: julian-heidt/ci-standards/.github/workflows/ai-review.yml@main
+    # write: assigns the maintainer and enables auto-merge.
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
+    secrets: inherit
