@@ -31,6 +31,7 @@ volumes:
   qb_config:
     driver: local
     driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/qbittorrent" }
+  gluetun_data:
   bazarr_config:
     driver: local
     driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/bazarr" }
@@ -98,7 +99,7 @@ services:
       - VPN_TYPE=${VPN_TYPE:-openvpn}
     volumes:
       - /lib/modules:/lib/modules:ro
-      - qb_config:/gluetun
+      - gluetun_data:/gluetun
     # Publish ONLY the WebUI; all other qBittorrent traffic egresses via VPN
     ports:
       - "8080:8080/tcp"                     # qBittorrent WebUI through gluetun
@@ -115,7 +116,7 @@ services:
   # qBittorrent (all traffic bound to gluetun)
   # ----------------------------------------------------------
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:latest
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491
     container_name: qbittorrent
     # Bind to gluetun's network namespace so traffic is forced through the VPN
     network_mode: service:gluetun
@@ -142,7 +143,7 @@ services:
   # Prowlarr
   # ----------------------------------------------------------
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls170
     container_name: prowlarr
     env_file:
       - stack.env
@@ -165,7 +166,7 @@ services:
   # egress IP, so if Prowlarr ever moves behind gluetun this service must move too.
   # ----------------------------------------------------------
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:latest
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
     # No env_file on purpose. FlareSolverr runs a browser against untrusted sites,
     # so it does not receive stack.env. TZ sets the timezone for its logs and its browser.
@@ -187,7 +188,7 @@ services:
   # Radarr
   # ----------------------------------------------------------
   radarr:
-    image: lscr.io/linuxserver/radarr:latest
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls328
     container_name: radarr
     env_file:
       - stack.env
@@ -209,7 +210,7 @@ services:
   # Sonarr
   # ----------------------------------------------------------
   sonarr:
-    image: lscr.io/linuxserver/sonarr:latest
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls7
     container_name: sonarr
     env_file:
       - stack.env
@@ -286,7 +287,7 @@ services:
   # Jellyseerr
   # ----------------------------------------------------------
   jellyseerr:
-    image: ghcr.io/seerr-team/seerr:latest
+    image: ghcr.io/seerr-team/seerr:v3.5.2
     init: true
     container_name: jellyseerr
     env_file:
@@ -314,7 +315,7 @@ services:
   jellyfin:
     # 12.x is a one-way upgrade from 10.11, and this tag is that upgrade for an existing install.
     # For the Jellyfin 12 upgrade, see the project documentation before you start it.
-    image: jellyfin/jellyfin:latest
+    image: jellyfin/jellyfin:12.4
     container_name: jellyfin
     env_file:
       - stack.env
