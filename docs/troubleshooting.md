@@ -13,7 +13,7 @@ Add `-f media-stack-no-nfs.override.yml` to every compose command if you use the
 
 ### Compose says a variable is not set
 
-A message such as `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` means the command ran without `--env-file stack.env`. Compose reads `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, not from a service's `env_file`. Add the flag to the command. Without it the NFS mounts for Tdarr and Cleanuparr fail, and every path under `APPDATA_DIR` falls back to `/mnt/docker`.
+A message such as `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` means the command ran without `--env-file stack.env`. Compose reads `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, and it fills the name-only `environment:` entries from the same two places. Add the flag to the command. Without it the containers get none of the values in `stack.env`, the NFS mounts for Tdarr and Cleanuparr fail, and every path under `APPDATA_DIR` falls back to `/mnt/docker`.
 
 With the non-NFS override, an unset `NAS_ADDR` still prints the warning, because the base file contains the expression. It does no harm. Set any value in `stack.env` to silence it.
 

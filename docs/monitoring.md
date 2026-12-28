@@ -74,7 +74,7 @@ Keep a non-empty `QBITTORRENT_API_KEY` in `stack.env` at all times. The exporter
 
 The API Key section of qBittorrent has a rotate button. After you rotate the key, update `stack.env` and recreate the exporter again.
 
-Changing `stack.env` also changes the configuration of every other service that reads it. The next `up -d` for the whole stack recreates those services, including gluetun, which restarts the VPN session. Name the exporter in the command, as above, to avoid that.
+Only the exporter receives the key, so changing it recreates no other service.
 
 ## Check the exporters
 

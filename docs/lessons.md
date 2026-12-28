@@ -55,7 +55,7 @@ If `APPDATA_DIR` is itself a network mount, the same guidance applies to every s
 
 ## Compose variables and env_file
 
-A service's `env_file` fills that container's environment. It does not feed `${VAR}` expressions elsewhere in the compose file. The top-level `volumes` and `secrets` sections read only the shell and `--env-file`. That is why every command passes `--env-file stack.env`.
+A service's `env_file` puts every line of the file into that container, so one shared file hands each service every secret in it. It also does not feed `${VAR}` expressions elsewhere in the compose file. The compose file therefore uses no `env_file`. Each service lists names under `environment:`, such as `- OPENVPN_USER`, and compose takes the value from the shell or `--env-file`, or leaves the name out when neither sets it. That is why every command passes `--env-file stack.env`.
 
 Check the difference. The first command warns that `NAS_ADDR` is not set, and the second prints nothing on stderr:
 
@@ -64,9 +64,9 @@ docker compose -f media-stack-gluetun.yml config >/dev/null
 docker compose --env-file stack.env -f media-stack-gluetun.yml config >/dev/null
 ```
 
-So `NAS_ADDR` can sit in `stack.env`, reach every container, and still not reach the volume definitions unless you pass the flag.
+So a value can sit in `stack.env` and still reach nothing unless you pass the flag.
 
-Compose also recreates a service when the contents of its `env_file` change. In a test, `docker compose restart` kept the old value of a changed variable in the container, and `docker compose up -d` recreated the container with the new value. That is why a whole-stack `up -d` after you edit `stack.env` recreates every service that reads the file.
+In a test, `docker compose restart` kept the old value of a changed variable in the container, and `docker compose up -d` recreated the container with the new value. A whole-stack `up -d` after you edit `stack.env` recreates the services that receive a changed variable.
 
 ## A container that shares gluetun's network
 

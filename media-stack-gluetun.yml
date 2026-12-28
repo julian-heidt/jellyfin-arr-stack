@@ -41,9 +41,9 @@ volumes:
   # Tdarr's and Cleanuparr's SQLite databases sit on NFS volumes of their own. SQLite commits can
   # stall on NFS, so these four volumes can go on a separate share. For the setup and the
   # options, including the cost of disabling sync on that share, see the project documentation.
-  # NAS_ADDR comes from stack.env. Top-level volumes do not read a service's env_file, so every
-  # docker compose command must pass --env-file stack.env. Without it compose warns that NAS_ADDR
-  # is unset and the mount fails. The CI config check runs without the variable, so no ":?" here.
+  # NAS_ADDR comes from stack.env through compose interpolation, so every docker compose command
+  # must pass --env-file stack.env. Without it compose warns that NAS_ADDR is unset and the mount
+  # fails. The CI config check runs without the variable, so no ":?" here.
   tdarr_server:
     driver: local
     driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/tdarr/server' }
@@ -79,6 +79,8 @@ configs:
         <LockingBehavior>Optimistic</LockingBehavior>
       </DatabaseConfigurationOptions>
 
+# A name-only environment entry takes its value from the shell or from --env-file, and is left
+# out when neither sets it. Each service lists only what it needs, so add a new variable there.
 services:
   # ----------------------------------------------------------
   # VPN gateway for qBittorrent (ProtonVPN and OpenVPN by default)
@@ -91,12 +93,20 @@ services:
     cap_add: [ NET_ADMIN ]
     devices:
       - /dev/net/tun:/dev/net/tun
-    env_file:
-      - stack.env
     environment:
       # --- Defaults are ProtonVPN over OpenVPN. Override both in stack.env. ---
       - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER:-protonvpn}
       - VPN_TYPE=${VPN_TYPE:-openvpn}
+      - OPENVPN_USER
+      - OPENVPN_PASSWORD
+      - SERVER_HOSTNAMES
+      - FIREWALL_VPN_INPUT_PORTS
+      - VPN_PORT_FORWARDING
+      - VPN_PORT_FORWARDING_PROVIDER
+      - PORT_FORWARD_ONLY
+      - TZ
+      - PUID
+      - PGID
     volumes:
       - /lib/modules:/lib/modules:ro
       - gluetun_data:/gluetun
@@ -116,18 +126,19 @@ services:
   # qBittorrent (all traffic bound to gluetun)
   # ----------------------------------------------------------
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491
+    image: lscr.io/linuxserver/qbittorrent:5.3.2_v2.1.3-ls497
     container_name: qbittorrent
     # Bind to gluetun's network namespace so traffic is forced through the VPN
     network_mode: service:gluetun
     depends_on:
       gluetun:
         condition: service_healthy
-    env_file:
-      - stack.env
     environment:
-      UMASK: "002"     # LSIO images read UMASK
-      WEBUI_PORT: "8080"
+      - TZ
+      - PUID
+      - PGID
+      - UMASK=002     # LSIO images read UMASK
+      - WEBUI_PORT=8080
     volumes:
       - qb_config:/config
       - media_dir:/data
@@ -143,10 +154,13 @@ services:
   # Prowlarr
   # ----------------------------------------------------------
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.1.0.5799-ls170
+    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
     container_name: prowlarr
-    env_file:
-      - stack.env
+    environment:
+      - TZ
+      - PUID
+      - PGID
+      - UMASK
     volumes:
       - prowlarr_config:/config
     networks: [ media-net ]
@@ -168,8 +182,8 @@ services:
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
-    # No env_file on purpose. FlareSolverr runs a browser against untrusted sites,
-    # so it does not receive stack.env. TZ sets the timezone for its logs and its browser.
+    # Takes nothing from stack.env on purpose. FlareSolverr runs a browser against untrusted
+    # sites. TZ sets the timezone for its logs and its browser.
     environment:
       - LOG_LEVEL=info
       - LOG_HTML=false
@@ -188,10 +202,13 @@ services:
   # Radarr
   # ----------------------------------------------------------
   radarr:
-    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls328
+    image: lscr.io/linuxserver/radarr:7.1.2.11103-ls333
     container_name: radarr
-    env_file:
-      - stack.env
+    environment:
+      - TZ
+      - PUID
+      - PGID
+      - UMASK
     volumes:
       - radarr_config:/config
       - media_dir:/data
@@ -210,10 +227,13 @@ services:
   # Sonarr
   # ----------------------------------------------------------
   sonarr:
-    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls7
+    image: lscr.io/linuxserver/sonarr:4.0.20.3014-ls11
     container_name: sonarr
-    env_file:
-      - stack.env
+    environment:
+      - TZ
+      - PUID
+      - PGID
+      - UMASK
     volumes:
       - sonarr_config:/config
       - media_dir:/data
@@ -236,8 +256,11 @@ services:
   bazarr:
     image: lscr.io/linuxserver/bazarr:1.6.3
     container_name: bazarr
-    env_file:
-      - stack.env
+    environment:
+      - TZ
+      - PUID
+      - PGID
+      - UMASK
     volumes:
       - bazarr_config:/config
       - media_dir:/data
@@ -266,12 +289,14 @@ services:
   # and nothing outside scrapes it.
   # ----------------------------------------------------------
   recyclarr:
-    image: ghcr.io/recyclarr/recyclarr:9.2.0
+    image: ghcr.io/recyclarr/recyclarr:9.3.0
     container_name: recyclarr
     user: "1000:1000"
-    env_file:
-      - stack.env
     environment:
+      - TZ
+      - RECYCLARR_API_KEY
+      - SONARR_API_KEY
+      - RADARR_API_KEY
       - RECYCLARR_AUTH_USERNAME=${RECYCLARR_AUTH_USERNAME:-notadmin}
       - RECYCLARR_AUTH_PASSWORD_FILE=/run/secrets/recyclarr_password
     secrets:
@@ -290,9 +315,8 @@ services:
     image: ghcr.io/seerr-team/seerr:v3.5.2
     init: true
     container_name: jellyseerr
-    env_file:
-      - stack.env
     environment:
+      - TZ
       - LOG_LEVEL=info
     volumes:
       - jellyseerr_config:/app/config
@@ -317,8 +341,10 @@ services:
     # For the Jellyfin 12 upgrade, see the project documentation before you start it.
     image: jellyfin/jellyfin:12.4
     container_name: jellyfin
-    env_file:
-      - stack.env
+    environment:
+      - TZ
+      - UMASK
+      - JELLYFIN_PublishedServerUrl
     # No user: line. Jellyfin runs as root, the image default, because 1000:1000 cannot write
     # a config directory that another uid owns, and SQLite then reports a read-only database.
     volumes:
@@ -354,9 +380,11 @@ services:
   tdarr:
     image: ghcr.io/haveagitgat/tdarr:3.14.00
     container_name: tdarr
-    env_file:
-      - stack.env
     environment:
+      - TZ
+      - PUID
+      - PGID
+      - UMASK
       - serverIP=0.0.0.0
       - serverPort=8266
       - webUIPort=8265
@@ -381,7 +409,7 @@ services:
   # Cleanuparr (removes stalled, slow and failed downloads from Sonarr, Radarr and qBittorrent)
   # It is configured in its own web UI on port 11011. The download client (qBittorrent at
   # http://gluetun:8080, the address Sonarr and Radarr use) and the Sonarr and Radarr API keys
-  # are entered there, so the service gets no env_file and never sees the VPN credentials.
+  # are entered there, so no credential from stack.env is passed to it.
   # TZ comes from stack.env through compose interpolation, which is why every compose command
   # passes --env-file stack.env. /config holds a SQLite database and sits on the NFS export
   # set by APPDB_EXPORT. No downloads folder is mounted. The image starts as root and drops
@@ -484,9 +512,11 @@ services:
   qbittorrent-exporter:
     image: ghcr.io/martabal/qbittorrent-exporter:v2.0.4
     container_name: qbittorrent-exporter
-    env_file:
-      - stack.env
     environment:
+      - TZ
+      - QBITTORRENT_API_KEY
+      - QBITTORRENT_USERNAME
+      - QBITTORRENT_PASSWORD
       - QBITTORRENT_BASE_URL=http://gluetun:8080
       - EXPORTER_PORT=8090
     networks:

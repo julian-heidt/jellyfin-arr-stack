@@ -64,17 +64,15 @@ In a test with two containers that shared one network namespace, stopping the fi
 chmod 600 stack.env
 ```
 
-Eleven services declare `env_file: stack.env`, so each one receives every variable in it, including the VPN credentials. These are gluetun, qbittorrent, prowlarr, radarr, sonarr, bazarr, recyclarr, jellyseerr, jellyfin, tdarr and qbittorrent-exporter. FlareSolverr, Cleanuparr and the three Exportarr containers have no `env_file`. The FlareSolverr README says it opens a browser to the URLs it receives, which is why the compose file keeps your credentials out of that container.
+No service loads the whole file. Each one lists the variables it needs under `environment:`. The VPN credentials go to gluetun only, the Recyclarr, Sonarr and Radarr keys to recyclarr only, and the qBittorrent key to the qBittorrent exporter only. FlareSolverr and the three Exportarr containers take nothing from `stack.env`, and Cleanuparr takes only `TZ`. The FlareSolverr README says it opens a browser to the URLs it receives, which is why the compose file keeps your credentials out of that container.
 
-To count the `OPENVPN_` variables each running container holds, without printing a value:
+To count the `OPENVPN_` variables each running container holds, without printing a value. Only gluetun should show more than 0:
 
 ```bash
 for c in $(docker compose --env-file stack.env -f media-stack-gluetun.yml ps --format '{{.Name}}'); do
   printf '%s %s\n' "$c" "$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -c '^OPENVPN_')"
 done
 ```
-
-If that exposure bothers you, edit the compose file so that only gluetun reads the VPN variables, and keep the rest in a second file for the others.
 
 The API keys of Sonarr and Radarr also live in `stack.env` for Recyclarr. Cleanuparr and Bazarr keep their copies in their own settings, and the Exportarr containers read the keys from `config.xml` through a read-only mount.
 

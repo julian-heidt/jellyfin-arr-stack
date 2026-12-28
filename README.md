@@ -119,7 +119,7 @@ With wrong or placeholder VPN credentials, `up -d` exits with status 1 after abo
 
 ## Configuration
 
-Copy `stack.env.example` to `stack.env`. Every compose command needs `--env-file stack.env`. The 11 services that declare `env_file` also receive every line as container environment.
+Copy `stack.env.example` to `stack.env`. Every compose command needs `--env-file stack.env`. Each service receives only the variables named in its `environment:` block, and the VPN credentials go to gluetun only.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

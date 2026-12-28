@@ -40,7 +40,10 @@ note() { printf 'warn  %s\n' "$1"; }
 
 # The shell environment outranks --env-file, so clear every variable the stack reads.
 unset APPDATA_DIR APPDB_EXPORT NAS_ADDR TZ VPN_SERVICE_PROVIDER VPN_TYPE \
-  RECYCLARR_AUTH_USERNAME NPM_NODE 2>/dev/null || true
+  RECYCLARR_AUTH_USERNAME NPM_NODE PUID PGID UMASK OPENVPN_USER OPENVPN_PASSWORD \
+  SERVER_HOSTNAMES FIREWALL_VPN_INPUT_PORTS VPN_PORT_FORWARDING VPN_PORT_FORWARDING_PROVIDER \
+  PORT_FORWARD_ONLY JELLYFIN_PublishedServerUrl RECYCLARR_API_KEY SONARR_API_KEY \
+  RADARR_API_KEY QBITTORRENT_API_KEY QBITTORRENT_USERNAME QBITTORRENT_PASSWORD 2>/dev/null || true
 
 for tool in docker grep cut mktemp; do
   command -v "$tool" >/dev/null 2>&1 || {
