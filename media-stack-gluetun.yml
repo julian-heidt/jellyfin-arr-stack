@@ -21,13 +21,13 @@ volumes:
     driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/jellyseerr/config" }
   radarr_config:
     driver: local
-    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/radarr" }
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/radarr' }
   sonarr_config:
     driver: local
-    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/sonarr" }
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/sonarr' }
   prowlarr_config:
     driver: local
-    driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/prowlarr" }
+    driver_opts: { type: nfs, o: 'addr=${NAS_ADDR},nfsvers=4.1,rw,hard,noatime', device: ':${APPDB_EXPORT:-/mnt/appdata/appdb}/prowlarr' }
   qb_config:
     driver: local
     driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/qbittorrent" }
@@ -38,8 +38,8 @@ volumes:
   recyclarr_config:
     driver: local
     driver_opts: { type: none, o: bind, device: "${APPDATA_DIR:-/mnt/docker}/recyclarr" }
-  # Tdarr's and Cleanuparr's SQLite databases sit on NFS volumes of their own. SQLite commits can
-  # stall on NFS, so these four volumes can go on a separate share. For the setup and the
+  # Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr keep SQLite databases on NFS volumes of their own.
+  # SQLite commits can stall on NFS, so these seven volumes can go on a separate share. For the setup and the
   # options, including the cost of disabling sync on that share, see the project documentation.
   # NAS_ADDR comes from stack.env through compose interpolation, so every docker compose command
   # must pass --env-file stack.env. Without it compose warns that NAS_ADDR is unset and the mount

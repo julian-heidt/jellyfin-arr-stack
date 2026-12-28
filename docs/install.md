@@ -108,18 +108,25 @@ Not every service reads `PUID` and `PGID`.
 
 If you change `PUID` and `PGID`, also change the `user:` line of recyclarr and the two values in the cleanuparr block, and use the same IDs in the `chown` command.
 
-The four NFS volumes need directories on the NAS, not here. Pick one setup.
+The seven NFS volumes need directories on the NAS, not here. Pick one setup.
 
-- With a NAS, follow [tdarr.md](tdarr.md) and [cleanuparr.md](cleanuparr.md) to create the export directories.
+- With a NAS, follow the steps under [With a NAS](#with-a-nas) to create the export directories.
 - Without a NAS, use the override and create the local directories as shown in the next section.
 
 ## 5. Choose the volume setup and start
 
-`media-stack-gluetun.yml` mounts four volumes over NFS. They hold the Tdarr server, configs and logs, and the Cleanuparr config, because Tdarr and Cleanuparr keep SQLite databases there. [lessons.md](lessons.md) explains why they sit on a separate share.
+`media-stack-gluetun.yml` mounts seven volumes over NFS. They hold the Sonarr, Radarr and Prowlarr config, the Tdarr server, configs and logs, and the Cleanuparr config, because these apps keep SQLite databases there. [lessons.md](lessons.md) explains why they sit on a separate share.
 
 ### With a NAS
 
-Set `NAS_ADDR` and `APPDB_EXPORT` in `stack.env`. Create the export directories first, then start:
+Set `NAS_ADDR` and `APPDB_EXPORT` in `stack.env`. Create the export directories first. [tdarr.md](tdarr.md) and [cleanuparr.md](cleanuparr.md) have the commands for theirs. For Sonarr, Radarr and Prowlarr, run this on the NAS with your export path and your `PUID:PGID`:
+
+```bash
+sudo mkdir -p /mnt/appdata/appdb/{sonarr,radarr,prowlarr}
+sudo chown 1000:1000 /mnt/appdata/appdb/{sonarr,radarr,prowlarr}
+```
+
+Then start:
 
 ```bash
 docker compose --env-file stack.env -f media-stack-gluetun.yml up -d
@@ -127,7 +134,7 @@ docker compose --env-file stack.env -f media-stack-gluetun.yml up -d
 
 ### Without a NAS
 
-`media-stack-no-nfs.override.yml` replaces those four volumes with bind mounts under `APPDATA_DIR`. Create the directories, then start with both files:
+`media-stack-no-nfs.override.yml` replaces those seven volumes with bind mounts under `APPDATA_DIR`. Create the directories, then start with both files:
 
 ```bash
 sudo mkdir -p "${APPDATA_DIR:?}"/tdarr/{server,configs,logs} "${APPDATA_DIR:?}"/cleanuparr/config
@@ -137,7 +144,7 @@ docker compose --env-file stack.env -f media-stack-gluetun.yml -f media-stack-no
 
 Keep `NAS_ADDR` in `stack.env` even without a NAS. The base file still contains the `${NAS_ADDR}` expression, and an unset variable only produces a warning, but the warning is noise.
 
-Docker fixes a volume's options when it creates the volume. If you started the stack before and now switch between NFS and the override, stop the stack and remove the four volumes first. List them with `docker volume ls`. Without that, Compose notices the changed volume and asks whether to recreate it. If you answer no, or run Compose without a terminal, it keeps the old volume.
+Docker fixes a volume's options when it creates the volume. If you started the stack before and now switch between NFS and the override, stop the stack and remove the seven volumes first. List them with `docker volume ls`. Without that, Compose notices the changed volume and asks whether to recreate it. If you answer no, or run Compose without a terminal, it keeps the old volume.
 
 Pass the same `-f` files to every later command, including `down`, `logs` and `pull`.
 

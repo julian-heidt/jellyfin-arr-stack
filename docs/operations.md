@@ -76,6 +76,10 @@ Update Nginx Proxy Manager as [nginx-proxy-manager.md](nginx-proxy-manager.md) d
 
 The `jellyfin` image is pinned to `12.4`. The [Jellyfin 12.0 release notes](https://github.com/jellyfin/jellyfin/releases/tag/v12.0) say that release includes database changes that prevent rolling back without a full restore. Back up `jellyfin/config` before you move to a new major version, and read the Jellyfin release notes first.
 
+### Sonarr, Radarr and Prowlarr moved to NFS
+
+Their volumes used to be bind mounts under `APPDATA_DIR`. An existing install keeps the old volumes until you remove them, and new NFS directories start empty. Before you recreate these three apps, choose one. Without a NAS, use `media-stack-no-nfs.override.yml`. With a NAS, stop the three apps and their exporters, copy each config directory to the NAS, then remove those six containers and the three old volumes. To keep only these three apps local, write your own override for `sonarr_config`, `radarr_config` and `prowlarr_config`, because the shipped one moves Tdarr and Cleanuparr off NFS too.
+
 ## Roll back
 
 For a pinned image, put the previous tag back on the `image:` line and run `dcm up -d <service>`.
@@ -97,7 +101,7 @@ dcm start
 
 The archive includes `recyclarr/recyclarr_password.txt`. Store it somewhere private. Copy `stack.env` separately, because it lives in the repository directory and holds your credentials.
 
-If you use the NFS volumes, the Tdarr and Cleanuparr databases are on the NAS, not under `APPDATA_DIR`. Back up the appdb share there. With the non-NFS override, they are under `APPDATA_DIR` and the archive already contains them.
+If you use the NFS volumes, the Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr data is on the NAS, not under `APPDATA_DIR`. Back up the appdb share there. With the non-NFS override, they are under `APPDATA_DIR` and the archive already contains them.
 
 Check that the archive lists the files you expect:
 
