@@ -83,7 +83,7 @@ The compose file does not turn on VPN port forwarding. Gluetun leaves `VPN_PORT_
 
 ## 4. Create the directories
 
-Every service keeps its data under `APPDATA_DIR`. Export it first if you changed it, then create the tree:
+The services keep their data under `APPDATA_DIR`, except gluetun, which uses the named volume `gluetun_data`, and the NFS volumes described below. Export it first if you changed it, then create the tree:
 
 ```bash
 export APPDATA_DIR="${APPDATA_DIR:-/mnt/docker}"

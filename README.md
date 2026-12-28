@@ -52,15 +52,15 @@ An arrow means one service calls another. Dotted arrows are metrics scrapes. Jel
 | Service | Image | Published ports | Purpose |
 | --- | --- | --- | --- |
 | `gluetun` | `qmcgaw/gluetun:latest` | 8080 | VPN gateway and qBittorrent WebUI port |
-| `qbittorrent` | `lscr.io/linuxserver/qbittorrent:latest` | through gluetun | Torrent client inside gluetun's network |
-| `prowlarr` | `lscr.io/linuxserver/prowlarr:latest` | 9696 | Indexer manager |
-| `flaresolverr` | `ghcr.io/flaresolverr/flaresolverr:latest` | none | Cloudflare challenge solver for Prowlarr |
-| `sonarr` | `lscr.io/linuxserver/sonarr:latest` | 8989 | TV library manager |
-| `radarr` | `lscr.io/linuxserver/radarr:latest` | 7878 | Movie library manager |
+| `qbittorrent` | `lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491` | through gluetun | Torrent client inside gluetun's network |
+| `prowlarr` | `lscr.io/linuxserver/prowlarr:3.1.0.5799-ls170` | 9696 | Indexer manager |
+| `flaresolverr` | `ghcr.io/flaresolverr/flaresolverr:v3.5.2` | none | Cloudflare challenge solver for Prowlarr |
+| `sonarr` | `lscr.io/linuxserver/sonarr:4.0.20.3014-ls7` | 8989 | TV library manager |
+| `radarr` | `lscr.io/linuxserver/radarr:7.0.3.10918-ls328` | 7878 | Movie library manager |
 | `bazarr` | `lscr.io/linuxserver/bazarr:1.6.3` | 6767 | Subtitles |
 | `recyclarr` | `ghcr.io/recyclarr/recyclarr:9.2.0` | 7982 | Syncs TRaSH Guides profiles into Sonarr and Radarr |
-| `jellyseerr` | `ghcr.io/seerr-team/seerr:latest` | 5055 | Media requests, runs Seerr |
-| `jellyfin` | `jellyfin/jellyfin:latest` | 8096, 8920, 7359/udp | Media server |
+| `jellyseerr` | `ghcr.io/seerr-team/seerr:v3.5.2` | 5055 | Media requests, runs Seerr |
+| `jellyfin` | `jellyfin/jellyfin:12.4` | 8096, 8920, 7359/udp | Media server |
 | `tdarr` | `ghcr.io/haveagitgat/tdarr:3.14.00` | 8265, 8266 | Library track cleanup |
 | `cleanuparr` | `ghcr.io/cleanuparr/cleanuparr:2.11.5` | 11011 | Removes stalled and failed downloads |
 | `exportarr-sonarr`, `-radarr`, `-prowlarr` | `ghcr.io/onedr0p/exportarr:v2.3.0` | none | Prometheus metrics |
@@ -123,7 +123,7 @@ Copy `stack.env.example` to `stack.env`. Every compose command needs `--env-file
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `APPDATA_DIR` | `/mnt/docker` | Host directory that holds each service's data |
+| `APPDATA_DIR` | `/mnt/docker` | Host directory for the service data. gluetun uses a named volume instead |
 | `APPDB_EXPORT` | `/mnt/appdata/appdb` | NFS export path for the Tdarr and Cleanuparr volumes |
 | `NAS_ADDR` | none | NFS server address. The example uses `192.0.2.10` |
 | `TZ` | none, `Etc/UTC` fallback in Cleanuparr | Time zone for the services that read it |
@@ -149,7 +149,7 @@ The Recyclarr web UI password is not a variable. It is a file at `${APPDATA_DIR}
 - It is not a Swarm stack. Docker 29.2.1 rejects `media-stack-gluetun.yml` in `docker stack config`, so run it with `docker compose`. Only `nginx-proxy-manager.yml` passes `docker stack config`, and it also passes `docker compose config`.
 - It does not provide a VPN. You bring your own account. The docs cover ProtonVPN over OpenVPN only.
 - It provides no media and no indexers. You choose what to download and you are responsible for following the law where you live and your VPN provider's terms.
-- It does not pin everything. Eight images use the `latest` tag, and `scripts/validate.sh` lists them.
+- It does not pin everything. Gluetun uses the `latest` tag, and `scripts/validate.sh` says so.
 
 ## Documentation
 

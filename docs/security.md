@@ -91,7 +91,7 @@ The API keys of Sonarr and Radarr also live in `stack.env` for Recyclarr. Cleanu
 
 - Jellyfin runs as root, because the compose file sets no `user:` line and the image has no default user. The file's comment gives the reason for leaving it that way. A container user of 1000:1000 cannot write a config directory that another user owns, and SQLite then reports a read-only database.
 - Gluetun has `NET_ADMIN` and the `/dev/net/tun` device, which the gluetun documentation uses in its Docker examples. No other service has added capabilities.
-- Eight images use the `latest` tag, so an update can change what runs without a file edit. `scripts/validate.sh` lists them. The other images are pinned to a version. [operations.md](operations.md) describes how to update both kinds.
+- Gluetun uses the `latest` tag, so an update can change what runs without a file edit. `scripts/validate.sh` reports it. The other images are pinned to a version tag. [operations.md](operations.md) describes how to update both kinds.
 
 ## TLS and public hosts
 

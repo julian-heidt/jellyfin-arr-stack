@@ -22,14 +22,21 @@ docker stats                # CPU and memory per container
 
 The compose file sets no CPU or memory limit on any service, so check `docker stats` when the host is slow.
 
-Compose names the project after the directory, so the volumes read `jellyfin-arr-stack_<name>`. They are bind-style volumes, so the data sits under `APPDATA_DIR` or on the NFS share, and removing a volume with `docker volume rm` does not delete that data.
+Compose names the project after the directory, so the volumes read `jellyfin-arr-stack_<name>`. All but `gluetun_data` are bind-style or NFS volumes, so their data sits under `APPDATA_DIR` or on the NFS share, and removing one with `docker volume rm` does not delete that data. `gluetun_data` is a plain named volume for gluetun's `/gluetun` directory, so removing it deletes its contents, and the backup below does not include it.
 
 ## Image versions
 
-Seven images pin a version. Eight use the `latest` tag.
+Fourteen images pin a version. Only gluetun uses the `latest` tag.
 
 | Pinned image | Tag |
 | --- | --- |
+| `lscr.io/linuxserver/qbittorrent` | `5.3.1_v2.1.3-ls491` |
+| `lscr.io/linuxserver/prowlarr` | `3.1.0.5799-ls170` |
+| `ghcr.io/flaresolverr/flaresolverr` | `v3.5.2` |
+| `lscr.io/linuxserver/radarr` | `7.0.3.10918-ls328` |
+| `lscr.io/linuxserver/sonarr` | `4.0.20.3014-ls7` |
+| `ghcr.io/seerr-team/seerr` | `v3.5.2` |
+| `jellyfin/jellyfin` | `12.4` |
 | `lscr.io/linuxserver/bazarr` | `1.6.3` |
 | `ghcr.io/recyclarr/recyclarr` | `9.2.0` |
 | `ghcr.io/haveagitgat/tdarr` | `3.14.00` |
@@ -38,7 +45,7 @@ Seven images pin a version. Eight use the `latest` tag.
 | `ghcr.io/martabal/qbittorrent-exporter` | `v2.0.4` |
 | `jc21/nginx-proxy-manager` | `2.17.1` |
 
-The `latest` images are gluetun, qbittorrent, prowlarr, flaresolverr, radarr, sonarr, the Seerr image and jellyfin. A `pull` changes what runs for these. The compose file keeps gluetun on `latest` on purpose. The [gluetun wiki](https://github.com/qdm12/gluetun-wiki/blob/main/setup/docker-image-tags.md) says `latest` points at the last commit of the master branch, which is the edge of development, and that `v3` gives the latest stable release. The maintainer asks users to run `latest` so that issues surface sooner. Pin `v3` if you prefer the stable line.
+A `pull` can change what runs for gluetun. The compose file keeps it on `latest` on purpose. The [gluetun wiki](https://github.com/qdm12/gluetun-wiki/blob/main/setup/docker-image-tags.md) says `latest` points at the last commit of the master branch, which is the edge of development, and that `v3` gives the latest stable release. The maintainer asks users to run `latest` so that issues surface sooner. Pin `v3` if you prefer the stable line.
 
 Run `bash scripts/validate.sh` to list the images on `latest` at any time.
 
@@ -46,10 +53,10 @@ Run `bash scripts/validate.sh` to list the images on `latest` at any time.
 
 1. Read the release notes of the new version.
 2. For a pinned image, change the tag on its `image:` line.
-3. Record what runs now, so you can go back. This prints the image digest:
+3. For gluetun, record what runs now, so you can go back. This prints the image digest:
 
    ```bash
-   docker image inspect --format '{{index .RepoDigests 0}}' lscr.io/linuxserver/sonarr:latest
+   docker image inspect --format '{{index .RepoDigests 0}}' qmcgaw/gluetun:latest
    ```
 
 4. Pull and recreate only that service:
@@ -67,13 +74,13 @@ Update Nginx Proxy Manager as [nginx-proxy-manager.md](nginx-proxy-manager.md) d
 
 ### Jellyfin major versions
 
-The `jellyfin` image is on `latest`. The [Jellyfin 12.0 release notes](https://github.com/jellyfin/jellyfin/releases/tag/v12.0) say that release includes database changes that prevent rolling back without a full restore. Back up `jellyfin/config` before you pull a new major version, and read the Jellyfin release notes first.
+The `jellyfin` image is pinned to `12.4`. The [Jellyfin 12.0 release notes](https://github.com/jellyfin/jellyfin/releases/tag/v12.0) say that release includes database changes that prevent rolling back without a full restore. Back up `jellyfin/config` before you move to a new major version, and read the Jellyfin release notes first.
 
 ## Roll back
 
 For a pinned image, put the previous tag back on the `image:` line and run `dcm up -d <service>`.
 
-For an image on `latest`, pin the digest you recorded before the update. Edit the `image:` line to `lscr.io/linuxserver/sonarr@sha256:<digest>` and run `dcm up -d sonarr`. Change it back to `latest` once the fix is out.
+For gluetun, pin the digest you recorded before the update. Edit the `image:` line to `qmcgaw/gluetun@sha256:<digest>` and run `dcm up -d gluetun`. Change it back to `latest` once the fix is out.
 
 A rollback restores the program and not its data. If the new version migrated its database, restore the backup of that service's config directory as well.
 
