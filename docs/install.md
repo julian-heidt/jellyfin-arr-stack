@@ -61,11 +61,11 @@ Open `stack.env` and set at least these values.
 
 The README lists every variable. The file stays on the host and `.gitignore` excludes it.
 
-Every `docker compose` command for the media stack needs `--env-file stack.env`. Compose fills in `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, and it does not use a service's `env_file` for that. Without the flag, compose prints `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` and every `${APPDATA_DIR}` path falls back to `/mnt/docker`.
+Every `docker compose` command for the media stack needs `--env-file stack.env`. Compose fills in `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, and it fills the variables that each service names under `environment:` from the same two places. Without the flag, the containers get none of the values in `stack.env`, compose prints `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` and every `${APPDATA_DIR}` path falls back to `/mnt/docker`.
 
 ### VPN provider and server
 
-The compose file reads `VPN_SERVICE_PROVIDER` and `VPN_TYPE` and defaults to `protonvpn` and `openvpn`. This repository documents only that combination. Other providers and WireGuard need different variables, which the [gluetun wiki](https://github.com/qdm12/gluetun-wiki) lists per provider.
+The compose file reads `VPN_SERVICE_PROVIDER` and `VPN_TYPE` and defaults to `protonvpn` and `openvpn`. This repository documents only that combination. Other providers and WireGuard need different variables, which the [gluetun wiki](https://github.com/qdm12/gluetun-wiki) lists per provider. Add each new name to the gluetun `environment:` list as well, because a variable in `stack.env` alone does not reach the container.
 
 For ProtonVPN, `OPENVPN_USER` is the OpenVPN-specific username from your Proton account page, not your account login. The [gluetun wiki page for ProtonVPN](https://github.com/qdm12/gluetun-wiki/blob/main/setup/providers/protonvpn.md) says the same.
 

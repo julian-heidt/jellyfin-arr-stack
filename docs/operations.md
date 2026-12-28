@@ -68,7 +68,7 @@ Run `bash scripts/validate.sh` to list the images on `latest` at any time.
 
 5. Check `dcm ps` and the log of the service.
 
-Compose recreates a service when its configuration changes, including the contents of `stack.env`. A whole-stack `dcm up -d` after you edit `stack.env` therefore recreates every service that reads it, including gluetun. Name the service instead.
+Compose recreates a service when its configuration changes, including a `stack.env` value that the service receives. A whole-stack `dcm up -d` after you edit `stack.env` therefore recreates each service that receives a changed variable. A change to `TZ`, `PUID` or `PGID` includes gluetun. Name the service if you want to recreate only that one.
 
 Update Nginx Proxy Manager as [nginx-proxy-manager.md](nginx-proxy-manager.md) describes.
 

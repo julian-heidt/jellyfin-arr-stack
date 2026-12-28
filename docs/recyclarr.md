@@ -10,7 +10,7 @@ Recyclarr copies quality profiles and custom formats from the [TRaSH Guides](htt
 - The config directory `${APPDATA_DIR}/recyclarr`, mounted at `/config`. Recyclarr also keeps the guide data it downloads there.
 - The web UI user name from `RECYCLARR_AUTH_USERNAME`, which defaults to `notadmin`.
 - The web UI password from a Compose secret, the file `${APPDATA_DIR}/recyclarr/recyclarr_password.txt`. The container reads it at `/run/secrets/recyclarr_password` through `RECYCLARR_AUTH_PASSWORD_FILE`.
-- `stack.env` through `env_file`, so the container also receives `RECYCLARR_API_KEY`, `SONARR_API_KEY` and `RADARR_API_KEY`, and every other value in the file.
+- `TZ`, `RECYCLARR_API_KEY`, `SONARR_API_KEY` and `RADARR_API_KEY` from `stack.env`.
 
 ## Set it up
 
@@ -33,7 +33,7 @@ Do steps 1 and 2 before the first `up`. Do steps 3 to 7 after Sonarr and Radarr 
    docker compose --env-file stack.env -f media-stack-gluetun.yml up -d recyclarr
    ```
 
-   Add `-f media-stack-no-nfs.override.yml` if you use it. Naming the service keeps compose from touching the others. A later `up -d` for the whole stack recreates every service that reads `stack.env`, including gluetun and qBittorrent, because Compose recreates a service when the contents of its `env_file` change.
+   Add `-f media-stack-no-nfs.override.yml` if you use it. Naming the service keeps compose from touching the others. A later `up -d` for the whole stack recreates each service whose variables changed, because Compose recreates a service when its configuration changes.
 7. Wait until `docker compose --env-file stack.env -f media-stack-gluetun.yml ps` shows `recyclarr` as healthy. Preview what a sync would change, then run it:
 
    ```bash
