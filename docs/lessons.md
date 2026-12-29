@@ -30,7 +30,7 @@ To undo it, remove the `configs` entries from the `jellyfin` service and the top
 
 ## SQLite on NFS
 
-Tdarr and Cleanuparr keep SQLite databases. The Tdarr documentation says Tdarr stores credentials in its SQLite database, and the Cleanuparr source has a SQLite persistence project. The compose file puts both on dedicated NFS volumes, `tdarr_server`, `tdarr_configs`, `tdarr_logs` and `cleanuparr_config`, below the path in `APPDB_EXPORT`, apart from the rest of the application data.
+Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr keep SQLite databases. The Tdarr documentation says Tdarr stores credentials in its SQLite database, and the Cleanuparr source has a SQLite persistence project. The compose file puts them on dedicated NFS volumes, `sonarr_config`, `radarr_config`, `prowlarr_config`, `tdarr_server`, `tdarr_configs`, `tdarr_logs` and `cleanuparr_config`, below the path in `APPDB_EXPORT`, apart from the rest of the application data.
 
 SQLite flushes data to mass storage while it commits a transaction, as its [atomic commit](https://www.sqlite.org/atomiccommit.html) page describes. On a network filesystem the flush has to reach the server, and an application that commits often can stall while it waits.
 
@@ -45,13 +45,13 @@ Run the same command on a local disk to compare.
 
 There are three ways out.
 
-1. Put the database on local disk. `media-stack-no-nfs.override.yml` does this for the four volumes.
+1. Put the database on local disk. `media-stack-no-nfs.override.yml` does this for the seven volumes.
 2. On a ZFS NAS, put the database share on its own dataset and set `sync=disabled` on that dataset. The OpenZFS documentation says this disables synchronous requests and commits file system transactions to stable storage only periodically.
 3. Give the pool a separate log device. The OpenZFS documentation says separate intent log devices can give better performance for synchronous writes.
 
 Option 2 has a cost. The OpenZFS documentation calls it very dangerous for databases and NFS and says to use it only when you understand the risks. After a crash or power loss, the most recent writes can be missing. SQLite's page [how to corrupt an SQLite database file](https://www.sqlite.org/howtocorrupt.html) lists failure to sync as a cause of corruption. Set the option on the database dataset only, never on a dataset that holds data you cannot recreate, and back the databases up.
 
-If `APPDATA_DIR` is itself a network mount, the same guidance applies to every service that keeps a SQLite database under it. Jellyfin does, and the Servarr wiki says Sonarr, Radarr and Prowlarr do.
+If `APPDATA_DIR` is itself a network mount, the same guidance applies to every service that keeps a SQLite database under it. Jellyfin does.
 
 ## Compose variables and env_file
 

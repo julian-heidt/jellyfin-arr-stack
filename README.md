@@ -1,6 +1,6 @@
 # jellyfin-arr-stack
 
-A Docker Compose setup for a self-hosted media server. `media-stack-gluetun.yml` runs 16 containers. They are Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, FlareSolverr, Bazarr, qBittorrent behind a gluetun VPN gateway, Recyclarr, Cleanuparr, Tdarr and four Prometheus exporters. `nginx-proxy-manager.yml` adds an optional reverse proxy. It passes `docker stack config` as a Swarm stack file and `docker compose config` as a plain Compose file. `media-stack-no-nfs.override.yml` swaps four NFS volumes for local directories.
+A Docker Compose setup for a self-hosted media server. `media-stack-gluetun.yml` runs 16 containers. They are Jellyfin, Seerr, Sonarr, Radarr, Prowlarr, FlareSolverr, Bazarr, qBittorrent behind a gluetun VPN gateway, Recyclarr, Cleanuparr, Tdarr and four Prometheus exporters. `nginx-proxy-manager.yml` adds an optional reverse proxy. It passes `docker stack config` as a Swarm stack file and `docker compose config` as a plain Compose file. `media-stack-no-nfs.override.yml` swaps seven NFS volumes for local directories.
 
 This is the configuration the author runs, with host-specific values turned into variables. You bring your own VPN account, and the stack ships no media and no indexers.
 
@@ -69,7 +69,7 @@ An arrow means one service calls another. Dotted arrows are metrics scrapes. Jel
 
 ## Quick start
 
-You need Docker Compose 2.23.1 or later, `/dev/net/tun` on the host, and an account with a VPN provider that gluetun supports. The default is ProtonVPN over OpenVPN. The optional Nginx Proxy Manager file also needs Docker Engine 25.0 or later. The setup has a shared part and then two paths. One path expects an NFS export for the Tdarr and Cleanuparr databases. The other needs no NAS.
+You need Docker Compose 2.23.1 or later, `/dev/net/tun` on the host, and an account with a VPN provider that gluetun supports. The default is ProtonVPN over OpenVPN. The optional Nginx Proxy Manager file also needs Docker Engine 25.0 or later. The setup has a shared part and then two paths. One path expects an NFS export for the Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr databases. The other needs no NAS.
 
 ### Shared setup
 
@@ -93,7 +93,7 @@ Then create the Recyclarr password file. This step is required. While the file i
 
 ### With a NAS
 
-Create the export directories on the NAS first. [docs/tdarr.md](docs/tdarr.md#on-a-nas) and [docs/cleanuparr.md](docs/cleanuparr.md#create-the-config-directory) have the commands, and [docs/install.md](docs/install.md) has the full steps. Then start the stack:
+Create the export directories on the NAS first, including `sonarr`, `radarr` and `prowlarr` as [docs/install.md](docs/install.md#with-a-nas) shows. [docs/tdarr.md](docs/tdarr.md#on-a-nas) and [docs/cleanuparr.md](docs/cleanuparr.md#create-the-config-directory) have the commands, and [docs/install.md](docs/install.md) has the full steps. Then start the stack:
 
 ```bash
 docker compose --env-file stack.env -f media-stack-gluetun.yml up -d
@@ -101,7 +101,7 @@ docker compose --env-file stack.env -f media-stack-gluetun.yml up -d
 
 ### Without a NAS
 
-The override replaces the four NFS volumes with bind mounts under `APPDATA_DIR`. If you already ran the NAS command above, run `docker compose --env-file stack.env -f media-stack-gluetun.yml down -v` first. Compose otherwise keeps the NFS volumes. Then run these commands instead of the NAS command:
+The override replaces the seven NFS volumes with bind mounts under `APPDATA_DIR`. If you already ran the NAS command above, run `docker compose --env-file stack.env -f media-stack-gluetun.yml down -v` first. Compose otherwise keeps the NFS volumes. Then run these commands instead of the NAS command:
 
 ```bash
 for dir in tdarr/server tdarr/configs tdarr/logs cleanuparr/config; do
@@ -124,7 +124,7 @@ Copy `stack.env.example` to `stack.env`. Every compose command needs `--env-file
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `APPDATA_DIR` | `/mnt/docker` | Host directory for the service data. gluetun uses a named volume instead |
-| `APPDB_EXPORT` | `/mnt/appdata/appdb` | NFS export path for the Tdarr and Cleanuparr volumes |
+| `APPDB_EXPORT` | `/mnt/appdata/appdb` | NFS export path for the Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr volumes |
 | `NAS_ADDR` | none | NFS server address. The example uses `192.0.2.10` |
 | `TZ` | none, `Etc/UTC` fallback in Cleanuparr | Time zone for the services that read it |
 | `PUID`, `PGID` | none, example `1000` | User and group of the LinuxServer images and Tdarr |

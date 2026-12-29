@@ -13,7 +13,7 @@ Add `-f media-stack-no-nfs.override.yml` to every compose command if you use the
 
 ### Compose says a variable is not set
 
-A message such as `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` means the command ran without `--env-file stack.env`. Compose reads `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, and it fills the name-only `environment:` entries from the same two places. Add the flag to the command. Without it the containers get none of the values in `stack.env`, the NFS mounts for Tdarr and Cleanuparr fail, and every path under `APPDATA_DIR` falls back to `/mnt/docker`.
+A message such as `The "NAS_ADDR" variable is not set. Defaulting to a blank string.` means the command ran without `--env-file stack.env`. Compose reads `${VAR}` expressions in the top-level `volumes` and `secrets` sections from the shell and from `--env-file`, and it fills the name-only `environment:` entries from the same two places. Add the flag to the command. Without it the containers get none of the values in `stack.env`, the NFS mounts for Sonarr, Radarr, Prowlarr, Tdarr and Cleanuparr fail, and every path under `APPDATA_DIR` falls back to `/mnt/docker`.
 
 With the non-NFS override, an unset `NAS_ADDR` still prints the warning, because the base file contains the expression. It does no harm. Set any value in `stack.env` to silence it.
 
@@ -49,7 +49,7 @@ docker logs gluetun
 
 ### up -d fails with "failed to populate volume" and "connection timed out"
 
-Compose could not mount one of the four NFS volumes, and no container starts. `NAS_ADDR` or the export path in `APPDB_EXPORT` is wrong, or the NAS does not export that directory to this host. Fix the values in `stack.env` and create the export directories, as [tdarr.md](tdarr.md) and [cleanuparr.md](cleanuparr.md) describe. If you have no NAS, remove the failed volumes with `docker compose --env-file stack.env -f media-stack-gluetun.yml down -v` and start again with `-f media-stack-no-nfs.override.yml`, as [install.md](install.md) shows.
+Compose could not mount one of the seven NFS volumes, and no container starts. `NAS_ADDR` or the export path in `APPDB_EXPORT` is wrong, or the NAS does not export that directory to this host. Fix the values in `stack.env` and create the export directories, as [install.md](install.md#with-a-nas) describes. If you have no NAS, remove the failed volumes with `docker compose --env-file stack.env -f media-stack-gluetun.yml down -v` and start again with `-f media-stack-no-nfs.override.yml`, as [install.md](install.md) shows.
 
 ## VPN and qBittorrent
 
